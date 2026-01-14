@@ -40,7 +40,7 @@ func (r *receiver) Receive(ctx context.Context) (binding.Message, error) {
 	defer cancel()
 	defer context.AfterFunc(r.stopped, cancel)()
 
-	m, err := r.amqp.Receive(ctx)
+	m, err := r.amqp.Receive(ctx, nil)
 	if err != nil {
 		// Apart from the context error, go-amqp returns an error only when the
 		// link can no longer receive. It was closed, detached by the peer, or
