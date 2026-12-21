@@ -10,6 +10,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/Azure/go-amqp"
 
@@ -97,6 +98,7 @@ func (m *Message) ReadBinary(ctx context.Context, encoder binding.BinaryWriter) 
 
 	for k, v := range m.AMQP.ApplicationProperties {
 		if strings.HasPrefix(k, prefix) {
+			v = utc(v)
 			attr := m.version.Attribute(k)
 			if attr != nil {
 				err = encoder.SetAttribute(attr, v)
@@ -130,13 +132,22 @@ func (m *Message) GetAttribute(k spec.Kind) (spec.Attribute, interface{}) {
 			}
 			return attr, nil
 		}
-		return attr, m.AMQP.ApplicationProperties[attr.PrefixedName()]
+		return attr, utc(m.AMQP.ApplicationProperties[attr.PrefixedName()])
 	}
 	return nil, nil
 }
 
 func (m *Message) GetExtension(name string) interface{} {
-	return m.AMQP.ApplicationProperties[prefix+name]
+	return utc(m.AMQP.ApplicationProperties[prefix+name])
+}
+
+// utc returns a timestamp in UTC. go-amqp v1 decodes AMQP timestamps in the
+// local time zone and v0.17 decoded them in UTC.
+func utc(v interface{}) interface{} {
+	if t, ok := v.(time.Time); ok {
+		return t.UTC()
+	}
+	return v
 }
 
 func (m *Message) Finish(err error) error {

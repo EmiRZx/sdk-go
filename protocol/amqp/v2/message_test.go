@@ -117,3 +117,19 @@ func TestMessage_getAmqpData(t *testing.T) {
 		})
 	}
 }
+
+// go-amqp v1 decodes timestamps in the local time zone.
+func TestMessageTimestampsAreUTC(t *testing.T) {
+	eventIn := FullEvent()
+	m := amqp.Message{}
+	require.NoError(t, WriteMessage(binding.WithForceBinary(context.TODO()), binding.ToMessage(&eventIn), &m))
+	b, err := m.MarshalBinary()
+	require.NoError(t, err)
+	decoded := amqp.Message{}
+	require.NoError(t, decoded.UnmarshalBinary(b))
+
+	eventOut, err := binding.ToEvent(context.TODO(), NewMessage(&decoded, nil))
+	require.NoError(t, err)
+	require.Equal(t, eventIn.Time(), eventOut.Time())
+	require.Equal(t, eventIn.Extensions()["extime"], eventOut.Extensions()["extime"])
+}
