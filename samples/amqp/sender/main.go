@@ -24,9 +24,9 @@ const (
 	count = 10
 )
 
-// Parse AMQP_URL env variable. Return server URL, AMQP node (from path) and SASLPlain
-// option if user/pass are present.
-func sampleConfig() (server, node string, opts []ceamqp.Option) {
+// Parse AMQP_URL env variable. Return server URL, AMQP node (from path) and
+// connection options with SASL PLAIN if user/pass are present.
+func sampleConfig() (server, node string, connOpts *amqp.ConnOptions) {
 	env := os.Getenv("AMQP_URL")
 	if env == "" {
 		env = "/test"
@@ -38,9 +38,9 @@ func sampleConfig() (server, node string, opts []ceamqp.Option) {
 	if u.User != nil {
 		user := u.User.Username()
 		pass, _ := u.User.Password()
-		opts = append(opts, ceamqp.WithConnOpt(amqp.ConnSASLPlain(user, pass)))
+		connOpts = &amqp.ConnOptions{SASLType: amqp.SASLTypePlain(user, pass)}
 	}
-	return env, strings.TrimPrefix(u.Path, "/"), opts
+	return env, strings.TrimPrefix(u.Path, "/"), connOpts
 }
 
 // Example is a basic data struct.
@@ -50,8 +50,8 @@ type Example struct {
 }
 
 func main() {
-	host, node, opts := sampleConfig()
-	p, err := ceamqp.NewProtocol(host, node, []amqp.ConnOption{}, []amqp.SessionOption{}, opts...)
+	host, node, connOpts := sampleConfig()
+	p, err := ceamqp.NewProtocol(host, node, connOpts, nil)
 	if err != nil {
 		log.Fatalf("Failed to create amqp protocol: %v", err)
 	}

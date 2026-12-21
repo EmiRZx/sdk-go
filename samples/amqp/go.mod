@@ -20,5 +20,3 @@ require (
 replace github.com/cloudevents/sdk-go/v2 => ../../v2
 
 replace github.com/cloudevents/sdk-go/protocol/amqp/v2 => ../../protocol/amqp/v2
-
-replace github.com/Azure/go-amqp => github.com/Azure/go-amqp v0.17.0
