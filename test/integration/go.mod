@@ -22,8 +22,6 @@ replace github.com/cloudevents/sdk-go/protocol/mqtt_paho/v2 => ../../protocol/mq
 
 replace github.com/cloudevents/sdk-go/protocol/kafka_confluent/v2 => ../../protocol/kafka_confluent/v2
 
-replace github.com/Azure/go-amqp => github.com/Azure/go-amqp v0.17.0
-
 require (
 	github.com/Azure/go-amqp v1.7.0
 	github.com/IBM/sarama v1.61.1

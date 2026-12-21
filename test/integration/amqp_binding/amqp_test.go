@@ -90,27 +90,27 @@ func TestSendEventReceiveBinary(t *testing.T) {
 // On option is http://qpid.apache.org/components/dispatch-router/indexthtml.
 // It can be installed from source or from RPMs, see https://qpid.apache.org/packages.html
 // Run `qdrouterd` and the tests will work with no further config.
-func testClient(t testing.TB) (client *amqp.Client, session *amqp.Session, addr string) {
+func testClient(t testing.TB) (conn *amqp.Conn, session *amqp.Session, addr string) {
 	t.Helper()
 	addr = "test"
 	s := os.Getenv("TEST_AMQP_URL")
 	if u, err := url.Parse(s); err == nil && u.Path != "" {
 		addr = u.Path
 	}
-	client, err := amqp.Dial(s)
+	conn, err := amqp.Dial(context.Background(), s, nil)
 	if err != nil {
 		t.Skipf("ampq.Dial(%#v): %v", s, err)
 	}
-	session, err = client.NewSession()
+	session, err = conn.NewSession(context.Background(), nil)
 	require.NoError(t, err)
-	return client, session, addr
+	return conn, session, addr
 }
 
 func testSenderReceiver(t testing.TB, senderOptions ...protocolamqp.SenderOptionFunc) (io.Closer, bindings.Sender, bindings.Receiver) {
 	c, ss, a := testClient(t)
-	r, err := ss.NewReceiver(amqp.LinkSourceAddress(a))
+	r, err := ss.NewReceiver(context.Background(), a, nil)
 	require.NoError(t, err)
-	s, err := ss.NewSender(amqp.LinkTargetAddress(a))
+	s, err := ss.NewSender(context.Background(), a, nil)
 	require.NoError(t, err)
 	return c, protocolamqp.NewSender(s, senderOptions...), protocolamqp.NewReceiver(r)
 }
