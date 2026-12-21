@@ -26,53 +26,53 @@ import (
 func TestReceiveReturnsEOFWhenLinkStops(t *testing.T) {
 	forced := amqpError("amqp:internal-error", "Connection forced")
 	tests := map[string]struct {
-		stop    func(*testing.T, *Protocol, *amqp.Client, *fakeBroker)
+		stop    func(*testing.T, *Protocol, *amqp.Conn, *fakeBroker)
 		wantErr bool
 	}{
 		"protocol closed": {
-			stop: func(t *testing.T, p *Protocol, _ *amqp.Client, _ *fakeBroker) {
+			stop: func(t *testing.T, p *Protocol, _ *amqp.Conn, _ *fakeBroker) {
 				require.NoError(t, p.Close(context.Background()))
 			},
 		},
 		"client closed": {
-			stop: func(t *testing.T, _ *Protocol, c *amqp.Client, _ *fakeBroker) {
+			stop: func(t *testing.T, _ *Protocol, c *amqp.Conn, _ *fakeBroker) {
 				require.NoError(t, c.Close())
 			},
 			wantErr: true,
 		},
 		"broker detaches the link": {
-			stop: func(_ *testing.T, _ *Protocol, _ *amqp.Client, b *fakeBroker) {
+			stop: func(_ *testing.T, _ *Protocol, _ *amqp.Conn, b *fakeBroker) {
 				// handle, closed, error
 				b.send(performDetach, amqpUint(0), amqpTrue, forced)
 			},
 			wantErr: true,
 		},
 		"broker ends the session": {
-			stop: func(_ *testing.T, _ *Protocol, _ *amqp.Client, b *fakeBroker) {
+			stop: func(_ *testing.T, _ *Protocol, _ *amqp.Conn, b *fakeBroker) {
 				b.send(performEnd, forced)
 			},
 			wantErr: true,
 		},
 		"broker closes the connection": {
-			stop: func(_ *testing.T, _ *Protocol, _ *amqp.Client, b *fakeBroker) {
+			stop: func(_ *testing.T, _ *Protocol, _ *amqp.Conn, b *fakeBroker) {
 				b.send(performClose, forced)
 			},
 			wantErr: true,
 		},
 		"broker closes the connection without an error": {
-			stop: func(_ *testing.T, _ *Protocol, _ *amqp.Client, b *fakeBroker) {
+			stop: func(_ *testing.T, _ *Protocol, _ *amqp.Conn, b *fakeBroker) {
 				b.send(performClose)
 			},
 			wantErr: true,
 		},
 		"connection dropped": {
-			stop: func(t *testing.T, _ *Protocol, _ *amqp.Client, b *fakeBroker) {
+			stop: func(t *testing.T, _ *Protocol, _ *amqp.Conn, b *fakeBroker) {
 				require.NoError(t, b.conn.CloseWrite())
 			},
 			wantErr: true,
 		},
 		"connection reset": {
-			stop: func(t *testing.T, _ *Protocol, _ *amqp.Client, b *fakeBroker) {
+			stop: func(t *testing.T, _ *Protocol, _ *amqp.Conn, b *fakeBroker) {
 				require.NoError(t, b.conn.SetLinger(0))
 				require.NoError(t, b.conn.Close())
 			},
@@ -209,8 +209,8 @@ func TestOpenInboundReturnsNilOnceCanceled(t *testing.T) {
 
 func TestCloseDetachesReceiverWhenSenderCloseFails(t *testing.T) {
 	c, s, b := newTestSession(t)
-	p, err := NewProtocolFromClient(c, s, "test",
-		WithSenderLinkOption(amqp.LinkName("out")), WithReceiverLinkOption(amqp.LinkName("in")))
+	p, err := NewProtocolFromConn(c, s, "test",
+		WithSenderOptions(&amqp.SenderOptions{Name: "out"}), WithReceiverOptions(&amqp.ReceiverOptions{Name: "in"}))
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -222,15 +222,15 @@ func TestCloseDetachesReceiverWhenSenderCloseFails(t *testing.T) {
 }
 
 // newTestProtocol connects a receiver Protocol to a fakeBroker.
-func newTestProtocol(t *testing.T) (*Protocol, *amqp.Client, *fakeBroker) {
+func newTestProtocol(t *testing.T) (*Protocol, *amqp.Conn, *fakeBroker) {
 	c, s, b := newTestSession(t)
-	p, err := NewReceiverProtocolFromClient(c, s, "test", WithReceiverLinkOption(amqp.LinkName("test")))
+	p, err := NewReceiverProtocolFromConn(c, s, "test", WithReceiverOptions(&amqp.ReceiverOptions{Name: "test"}))
 	require.NoError(t, err)
 	return p, c, b
 }
 
 // newTestSession opens a session on a connection to a fakeBroker.
-func newTestSession(t *testing.T) (*amqp.Client, *amqp.Session, *fakeBroker) {
+func newTestSession(t *testing.T) (*amqp.Conn, *amqp.Session, *fakeBroker) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ln.Close() })
@@ -248,13 +248,13 @@ func newTestSession(t *testing.T) (*amqp.Client, *amqp.Session, *fakeBroker) {
 
 	conn, err := net.Dial("tcp", ln.Addr().String())
 	require.NoError(t, err)
-	c, err := amqp.New(conn)
+	c, err := amqp.NewConn(context.Background(), conn, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = c.Close() })
 	b := <-accepted
 	require.NotNil(t, b)
 	t.Cleanup(func() { _ = b.conn.Close() })
-	s, err := c.NewSession()
+	s, err := c.NewSession(context.Background(), nil)
 	require.NoError(t, err)
 	return c, s, b
 }
